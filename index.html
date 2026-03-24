@@ -1,0 +1,963 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>사진 보고서 작성기 최종본</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <style>
+    :root {
+      --page-width: 210mm;
+      --page-height: 297mm;
+      --line: #111;
+      --text: #111;
+      --muted: #666;
+      --bg: #f3f4f6;
+      --panel: #ffffff;
+      --photo-bg: #fafafa;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Malgun Gothic", "Apple SD Gothic Neo", Arial, sans-serif;
+      color: var(--text);
+      background: var(--bg);
+    }
+    .app {
+      display: grid;
+      grid-template-columns: minmax(300px, 400px) 1fr;
+      gap: 14px;
+      padding: 12px;
+      align-items: start;
+    }
+    .panel {
+      background: var(--panel);
+      border-radius: 16px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.08);
+      padding: 14px;
+      position: sticky;
+      top: 12px;
+      max-height: calc(100vh - 24px);
+      overflow: auto;
+    }
+    .panel h1 {
+      font-size: 22.5px;
+      margin: 0 0 8px;
+    }
+    .panel p {
+      margin: 0 0 12px;
+      color: var(--muted);
+      line-height: 1.5;
+      font-size: 13.5px;
+    }
+    .field-group {
+      margin-bottom: 14px;
+      border: 1px solid #e5e7eb;
+      border-radius: 12px;
+      padding: 12px;
+    }
+    .field-group h2 {
+      margin: 0 0 10px;
+      font-size: 15.5px;
+    }
+    label {
+      display: block;
+      font-size: 12.5px;
+      margin-bottom: 6px;
+      font-weight: 700;
+    }
+    input[type="text"], input[type="date"], select, textarea {
+      width: 100%;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 13.5px;
+      font-family: inherit;
+      background: #fff;
+    }
+    input[type="date"] {
+      min-width: 0;
+      max-width: 100%;
+    }
+    select {
+      width: 100%;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 13.5px;
+      font-family: inherit;
+      background: #fff;
+    }
+    .row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      align-items: start;
+    }
+    .row > div {
+      min-width: 0;
+    }
+    .row-3,
+    .content-grid,
+    .check-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+    }
+    .photo-input-wrap {
+      display: grid;
+      gap: 6px;
+      width: 100%;
+    }
+    input[type="file"] {
+      width: 100%;
+      max-width: 100%;
+    }
+    .small {
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .content-card,
+    .check-card {
+      border: 1px solid #e5e7eb;
+      border-radius: 12px;
+      padding: 10px;
+      background: #fff;
+      width: 100%;
+      overflow: hidden;
+    }
+    .content-card h3,
+    .check-card h3 {
+      margin: 0 0 8px;
+      font-size: 13px;
+      line-height: 1.35;
+    }
+    .choice-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .choice {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .choice input { cursor: pointer; }
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 12px;
+    }
+    button {
+      border: 0;
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 14.5px;
+      font-weight: 700;
+      cursor: pointer;
+      background: #111;
+      color: #fff;
+    }
+    button.secondary {
+      background: #fff;
+      color: #111;
+      border: 1px solid #d1d5db;
+    }
+    button.ghost {
+      background: #f8fafc;
+      color: #111;
+      border: 1px solid #d1d5db;
+    }
+    .page-wrap { overflow: auto; }
+    .page {
+      width: var(--page-width);
+      height: var(--page-height);
+      background: white;
+      margin: 0 auto;
+      box-shadow: 0 10px 28px rgba(0,0,0,0.12);
+      padding: 8mm 8mm 9mm;
+      overflow: hidden;
+    }
+    table.report {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+      color: #000;
+    }
+    table.report td, table.report th {
+      border: 1px solid var(--line);
+      padding: 5px 6px;
+      vertical-align: middle;
+      font-size: 13.3px;
+      line-height: 1.28;
+      word-break: keep-all;
+    }
+    .title-cell {
+      font-size: 22.2px !important;
+      font-weight: 700;
+      text-align: center;
+      padding: 8px 6px !important;
+      height: 14mm;
+      background: #c7c7c7;
+    }
+    .top-block-cell {
+      padding: 0 !important;
+    }
+    .top-nested {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+    }
+    .top-nested td {
+      border: 1px solid var(--line);
+      padding: 0;
+      vertical-align: middle;
+    }
+    .top-nested .nested-caption {
+      height: 7mm;
+      font-size: 14.7px;
+      font-weight: 700;
+      text-align: center;
+      padding: 4px 6px;
+      background: #ececec;
+    }
+    .top-nested .nested-photo {
+      height: 43mm;
+      padding: 0;
+      overflow: hidden;
+      background: #fafafa;
+      position: relative;
+    }
+    .preview-frame {
+      width: 100%;
+      height: 100%;
+      position: relative;
+      overflow: hidden;
+      background: #fafafa;
+    }
+    .eval-head {
+      font-weight: 700;
+      text-align: center;
+      font-size: 14.7px;
+      background: #ececec;
+      height: 8mm;
+      padding-left: 2px !important;
+      padding-right: 2px !important;
+    }
+    .top-nested .nested-photo img,
+    .preview-frame img,
+    .content-photo img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center center;
+      display: block;
+    }
+    .placeholder {
+      width: 100%;
+      height: 100%;
+      display: block;
+      position: relative;
+      background: #fafafa;
+      overflow: hidden;
+    }
+    .preview-frame.filled::before {
+      content: none;
+    }
+    .placeholder::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      bottom: 0;
+      width: 172%;
+      border-top: 1px solid #666;
+      transform: rotate(-33.5deg);
+      transform-origin: left bottom;
+    }
+    .item-cell {
+      font-size: 13.4px;
+      font-weight: 700;
+      text-align: left;
+      padding: 4px 6px 4px 1.9em !important;
+      text-indent: -1.4em;
+      line-height: 1.25;
+    }
+    .content-cell {
+      padding: 3px !important;
+    }
+    .content-box {
+      display: grid;
+      grid-template-rows: 38.6mm auto;
+      gap: 2px;
+      min-height: 45.5mm;
+    }
+    .content-photo {
+      border: 1px solid #111;
+      overflow: hidden;
+      background: #fafafa;
+      position: relative;
+    }
+    .content-note {
+      text-align: center;
+      font-size: 12.5px;
+      line-height: 1.05;
+      min-height: 4.94mm;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 2px;
+    }
+    .check-cell {
+      width: 25%;
+      font-weight: 700;
+      text-align: left;
+      font-size: 15.4px;
+      height: 7.6mm;
+      padding: 0 4px 0 1.8em !important;
+      text-indent: -1.3em;
+      line-height: 1.15;
+    }
+    .check-value {
+      width: 25%;
+      text-align: center;
+      height: 7.6mm;
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      padding-left: 0 !important;
+      padding-right: 0 !important;
+      white-space: nowrap;
+    }
+    .muted-note {
+      margin-top: 10px;
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+    .status-box {
+      margin-top: 8px;
+      font-size: 12.5px;
+      color: #0f172a;
+      min-height: 18px;
+    }
+    .hidden-input { display: none; }
+
+    @media (max-width: 1180px) {
+      .app { grid-template-columns: 1fr; padding: 10px; gap: 12px; }
+      .panel { position: static; max-height: none; width: 100%; }
+      .page-wrap { width: 100%; overflow-x: auto; }
+      .page { transform-origin: top center; }
+      .row, .row-3, .content-grid, .check-grid { grid-template-columns: 1fr; }
+      .btn-row { flex-direction: column; }
+      button { width: 100%; }
+    }
+    @media (max-width: 700px) {
+      body { background: #eef1f4; }
+      .app { padding: 8px; gap: 10px; }
+      .panel { padding: 12px; border-radius: 14px; }
+      .panel h1 { font-size: 18px; }
+      .panel p { font-size: 12px; }
+      .field-group { padding: 10px; margin-bottom: 10px; }
+      .field-group h2 { font-size: 14px; }
+      label { font-size: 12px; }
+      input[type="text"], input[type="date"], textarea, input[type="file"] {
+        font-size: 16px;
+      }
+      .content-card h3, .check-card h3 { font-size: 13px; }
+      .choice-row { gap: 10px; }
+      .choice { font-size: 13px; }
+      .page-wrap { border-radius: 12px; }
+    }
+    @media print {
+      @page { size: A4 portrait; margin: 0; }
+      body { background: white; }
+      .app { display: block; padding: 0; }
+      .panel { display: none; }
+      .page-wrap { overflow: visible; }
+      .page {
+        width: 210mm;
+        height: 297mm;
+        box-shadow: none;
+        margin: 0;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="panel">
+      <h1>사진 보고서 작성기 최종본</h1>
+      <p>레이아웃 기준본에 JSON 백업 저장/불러오기와 세로사진 중앙 기준 크롭을 반영한 기능 정리 버전이다.</p>
+
+      <div class="field-group">
+        <h2>기본 정보</h2>
+        <div class="row">
+          <div>
+            <label for="category">분류명</label>
+            <input id="category" type="text" value="아파트 및 연립주택" />
+          </div>
+          <div>
+            <label for="facilityListFile">시설물 목록 엑셀</label>
+            <input id="facilityListFile" type="file" accept=".xlsx,.xls" />
+          </div>
+        </div>
+        <div class="row" style="margin-top:10px;">
+          <div>
+            <label for="serialSelect">연번 선택</label>
+            <select id="serialSelect">
+              <option value="">엑셀을 불러온 뒤 연번 선택</option>
+            </select>
+          </div>
+          <div>
+            <label for="serial">연번</label>
+            <input id="serial" type="text" value="1" />
+          </div>
+        </div>
+        <div class="row" style="margin-top:10px;">
+          <div>
+            <label for="facility">시설물명</label>
+            <input id="facility" type="text" value="방어진 맨션" />
+          </div>
+          <div>
+            <label for="surveyDate">조사날짜</label>
+            <input id="surveyDate" type="date" />
+          </div>
+        </div>
+      </div>
+
+      <div class="field-group">
+        <h2>상단 전경 사진</h2>
+        <div class="row-3">
+          <div class="photo-input-wrap">
+            <label>정면 전경</label>
+            <input id="frontPhoto" type="file" accept="image/*" capture="environment" />
+          </div>
+          <div class="photo-input-wrap">
+            <label>배면 전경</label>
+            <input id="rearPhoto" type="file" accept="image/*" capture="environment" />
+          </div>
+          <div class="photo-input-wrap">
+            <label>측면 전경</label>
+            <input id="sidePhoto" type="file" accept="image/*" capture="environment" />
+          </div>
+        </div>
+        <div class="small" style="margin-top:8px;">가로 4:3 사진은 거의 그대로 맞고, 세로사진은 가운데 기준으로 잘려서 4:3 칸에 맞춰진다.</div>
+      </div>
+
+      <div class="field-group">
+        <h2>현장조사 내용 사진/메모</h2>
+        <div class="content-grid">
+          <div class="content-card"><h3>1. 보의 균열 및 손상 상태</h3><label>사진</label><input id="photo1" type="file" accept="image/*" capture="environment" /><div style="margin-top:8px;"><label>메모</label><input id="note1" type="text" value="해당 없음." /></div></div>
+          <div class="content-card"><h3>2. 기둥의 균열 및 손상 상태</h3><label>사진</label><input id="photo2" type="file" accept="image/*" capture="environment" /><div style="margin-top:8px;"><label>메모</label><input id="note2" type="text" value="해당 없음." /></div></div>
+          <div class="content-card"><h3>3. 내력벽의 균열 및 손상 상태</h3><label>사진</label><input id="photo3" type="file" accept="image/*" capture="environment" /><div style="margin-top:8px;"><label>메모</label><input id="note3" type="text" value="외부벽체 균열" /></div></div>
+          <div class="content-card"><h3>4. 슬래브(바닥판)의 균열 및 손상 상태</h3><label>사진</label><input id="photo4" type="file" accept="image/*" capture="environment" /><div style="margin-top:8px;"><label>메모</label><input id="note4" type="text" value="발코니 하부 철근노출" /></div></div>
+          <div class="content-card"><h3>5. 주계단의 균열 및 손상 상태</h3><label>사진</label><input id="photo5" type="file" accept="image/*" capture="environment" /><div style="margin-top:8px;"><label>메모</label><input id="note5" type="text" value="관리상태 양호" /></div></div>
+          <div class="content-card"><h3>6. 지반 침하로 인한 활동적인 균열 상태</h3><label>사진</label><input id="photo6" type="file" accept="image/*" capture="environment" /><div style="margin-top:8px;"><label>메모</label><input id="note6" type="text" value="포장균열 발생" /></div></div>
+          <div class="content-card"><h3>7. 주요강재 및 접합부 손상 상태</h3><label>사진</label><input id="photo7" type="file" accept="image/*" capture="environment" /><div style="margin-top:8px;"><label>메모</label><input id="note7" type="text" value="해당 없음." /></div></div>
+          <div class="content-card"><h3>9. 조사작업사진</h3><label>사진</label><input id="photo9" type="file" accept="image/*" capture="environment" /><div style="margin-top:8px;"><label>메모</label><input id="note9" type="text" value="-" /></div></div>
+        </div>
+      </div>
+
+      <div class="field-group">
+        <h2>10~15 체크</h2>
+        <div class="check-grid">
+          <div class="check-card">
+            <h3>10. 용도변경</h3>
+            <div class="choice-row">
+              <label class="choice"><input type="radio" name="useChanged" value="있음">있음</label>
+              <label class="choice"><input type="radio" name="useChanged" value="없음" checked>없음</label>
+            </div>
+          </div>
+          <div class="check-card">
+            <h3>13. 기타환경변경</h3>
+            <div class="choice-row">
+              <label class="choice"><input type="radio" name="envChanged" value="있음">있음</label>
+              <label class="choice"><input type="radio" name="envChanged" value="없음" checked>없음</label>
+            </div>
+          </div>
+          <div class="check-card">
+            <h3>11. 하중변경</h3>
+            <div class="choice-row">
+              <label class="choice"><input type="radio" name="loadChanged" value="있음">있음</label>
+              <label class="choice"><input type="radio" name="loadChanged" value="없음" checked>없음</label>
+            </div>
+          </div>
+          <div class="check-card">
+            <h3>14. 이상체감</h3>
+            <div class="choice-row">
+              <label class="choice"><input type="radio" name="anomaly" value="있음">있음</label>
+              <label class="choice"><input type="radio" name="anomaly" value="없음" checked>없음</label>
+            </div>
+          </div>
+          <div class="check-card">
+            <h3>12. 구조부재변경</h3>
+            <div class="choice-row">
+              <label class="choice"><input type="radio" name="memberChanged" value="있음">있음</label>
+              <label class="choice"><input type="radio" name="memberChanged" value="없음" checked>없음</label>
+            </div>
+          </div>
+          <div class="check-card">
+            <h3>15. 유지보수상태</h3>
+            <div class="choice-row">
+              <label class="choice"><input type="radio" name="maintenance" value="양호">양호</label>
+              <label class="choice"><input type="radio" name="maintenance" value="보통" checked>보통</label>
+              <label class="choice"><input type="radio" name="maintenance" value="불량">불량</label>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <input id="backupFileInput" class="hidden-input" type="file" accept=".json,application/json" />
+
+      <div class="btn-row">
+        <button id="saveAllBtn">결과 저장</button>
+        <button id="backupLoadBtn" class="secondary">백업 불러오기</button>
+        <button id="resetBtn" class="ghost">사진만 초기화</button>
+      </div>
+      <div class="muted-note">결과 저장을 누르면 PDF와 백업 JSON이 함께 저장된다. 수정이 필요하면 백업 불러오기로 다시 이어서 작업할 수 있다.</div>
+      <div class="status-box" id="statusBox"></div>
+    </aside>
+
+    <main class="page-wrap">
+      <div class="page" id="reportPage">
+        <table class="report">
+          <colgroup>
+            <col style="width:20%;">
+            <col style="width:30%;">
+            <col style="width:20%;">
+            <col style="width:30%;">
+          </colgroup>
+          <tr>
+            <td colspan="4" class="title-cell" id="titleText">아파트 및 연립주택 - 1(방어진 맨션)</td>
+          </tr>
+          <tr>
+            <td colspan="4" class="top-block-cell">
+              <table class="top-nested">
+                <tr>
+                  <td class="nested-caption">정면 전경</td>
+                  <td class="nested-caption">배면 전경</td>
+                  <td class="nested-caption">측면 전경</td>
+                </tr>
+                <tr>
+                  <td class="nested-photo"><div id="frontPreview" class="preview-frame placeholder"></div></td>
+                  <td class="nested-photo"><div id="rearPreview" class="preview-frame placeholder"></div></td>
+                  <td class="nested-photo"><div id="sidePreview" class="preview-frame placeholder"></div></td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+          <tr>
+            <td class="eval-head">평가항목</td>
+            <td class="eval-head">현장조사 내용</td>
+            <td class="eval-head">평가항목</td>
+            <td class="eval-head">현장조사 내용</td>
+          </tr>
+          <tr>
+            <td class="item-cell">1. 보의 균열 및<br>손상 상태</td>
+            <td class="content-cell"><div class="content-box"><div class="content-photo" id="preview1"><div class="placeholder"></div></div><div class="content-note" id="text1">해당 없음.</div></div></td>
+            <td class="item-cell">2. 기둥의 균열 및<br>손상 상태</td>
+            <td class="content-cell"><div class="content-box"><div class="content-photo" id="preview2"><div class="placeholder"></div></div><div class="content-note" id="text2">해당 없음.</div></div></td>
+          </tr>
+          <tr>
+            <td class="item-cell">3. 내력벽의 균열 및<br>손상 상태</td>
+            <td class="content-cell"><div class="content-box"><div class="content-photo" id="preview3"><div class="placeholder"></div></div><div class="content-note" id="text3">외부벽체 균열</div></div></td>
+            <td class="item-cell">4. 슬래브(바닥판)의<br>균열 및 손상상태</td>
+            <td class="content-cell"><div class="content-box"><div class="content-photo" id="preview4"><div class="placeholder"></div></div><div class="content-note" id="text4">발코니 하부 철근노출</div></div></td>
+          </tr>
+          <tr>
+            <td class="item-cell">5. 주계단의 균열 및<br>손상 상태</td>
+            <td class="content-cell"><div class="content-box"><div class="content-photo" id="preview5"><div class="placeholder"></div></div><div class="content-note" id="text5">관리상태 양호</div></div></td>
+            <td class="item-cell">6. 지반 침하로 인한<br>활동적인 균열 상태</td>
+            <td class="content-cell"><div class="content-box"><div class="content-photo" id="preview6"><div class="placeholder"></div></div><div class="content-note" id="text6">포장균열 발생</div></div></td>
+          </tr>
+          <tr>
+            <td class="item-cell">7. 주요강재 및<br>접합부 손상 상태</td>
+            <td class="content-cell"><div class="content-box"><div class="content-photo" id="preview7"><div class="placeholder"></div></div><div class="content-note" id="text7">해당 없음.</div></div></td>
+            <td class="item-cell">9. 조사작업사진</td>
+            <td class="content-cell"><div class="content-box"><div class="content-photo" id="preview9"><div class="placeholder"></div></div><div class="content-note" id="text9">-</div></div></td>
+          </tr>
+          <tr>
+            <td class="check-cell">10. 용도변경</td>
+            <td class="check-value" id="s10"></td>
+            <td class="check-cell">13. 기타환경변경</td>
+            <td class="check-value" id="s13"></td>
+          </tr>
+          <tr>
+            <td class="check-cell">11. 하중변경</td>
+            <td class="check-value" id="s11"></td>
+            <td class="check-cell">14. 이상체감</td>
+            <td class="check-value" id="s14"></td>
+          </tr>
+          <tr>
+            <td class="check-cell">12. 구조부재변경</td>
+            <td class="check-value" id="s12"></td>
+            <td class="check-cell">15. 유지보수상태</td>
+            <td class="check-value" id="s15"></td>
+          </tr>
+        </table>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    const photoState = {};
+    const facilityList = [];
+    const topPhotoMap = {
+      frontPhoto: 'frontPreview',
+      rearPhoto: 'rearPreview',
+      sidePhoto: 'sidePreview'
+    };
+    const contentNums = [1, 2, 3, 4, 5, 6, 7, 9];
+    const contentPhotoMap = Object.fromEntries(contentNums.map(n => [`photo${n}`, `preview${n}`]));
+    const noteMap = Object.fromEntries(contentNums.map(n => [`note${n}`, `text${n}`]));
+    const state = {
+      useChanged: '없음',
+      loadChanged: '없음',
+      memberChanged: '없음',
+      envChanged: '없음',
+      anomaly: '없음',
+      maintenance: '보통'
+    };
+
+    function showStatus(message) {
+      document.getElementById('statusBox').textContent = message;
+    }
+
+    function refreshSerialSelect(items) {
+      const select = document.getElementById('serialSelect');
+      select.innerHTML = '<option value="">연번 선택</option>';
+      items.forEach((item, index) => {
+        const option = document.createElement('option');
+        option.value = String(index);
+        option.textContent = `${item.serial} - ${item.facility}`;
+        select.appendChild(option);
+      });
+    }
+
+    function applyFacilityItem(item) {
+      if (!item) return;
+      document.getElementById('serial').value = item.serial;
+      document.getElementById('facility').value = item.facility;
+      updateTitle();
+    }
+
+    function loadFacilityExcel(file) {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const data = new Uint8Array(e.target.result);
+          const workbook = XLSX.read(data, { type: 'array' });
+          const firstSheetName = workbook.SheetNames[0];
+          const sheet = workbook.Sheets[firstSheetName];
+          const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
+          const parsed = [];
+          rows.forEach((row) => {
+            const serial = String(row[0] ?? '').trim();
+            const facility = String(row[1] ?? '').trim();
+            if (!serial || !facility) return;
+            if (serial === '연번' || facility === '시설물명') return;
+            parsed.push({ serial, facility });
+          });
+          facilityList.length = 0;
+          facilityList.push(...parsed);
+          refreshSerialSelect(facilityList);
+          if (facilityList.length > 0) {
+            applyFacilityItem(facilityList[0]);
+            document.getElementById('serialSelect').value = '0';
+            showStatus(`엑셀 불러오기 완료: ${facilityList.length}개 시설물`);
+          } else {
+            showStatus('엑셀에서 연번/시설물명 데이터를 찾지 못했다.');
+          }
+        } catch (error) {
+          showStatus('엑셀 불러오기에 실패했다. 파일 형식을 확인해줘.');
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    function getTodayLocal() {
+      const now = new Date();
+      const offset = now.getTimezoneOffset();
+      const local = new Date(now.getTime() - offset * 60000);
+      return local.toISOString().slice(0, 10);
+    }
+
+    function sanitizeFilenamePart(value, fallback) {
+      const cleaned = (value || '').trim().replace(/[\/:*?"<>|]/g, '-');
+      return cleaned || fallback;
+    }
+
+    function getPdfFilename() {
+      const serial = sanitizeFilenamePart(document.getElementById('serial').value, '연번');
+      const facility = sanitizeFilenamePart(document.getElementById('facility').value, '시설물명');
+      const surveyDate = sanitizeFilenamePart(document.getElementById('surveyDate').value, getTodayLocal());
+      return `${serial}-${facility}-${surveyDate}.pdf`;
+    }
+
+    function getBackupFilename() {
+      const serial = sanitizeFilenamePart(document.getElementById('serial').value, '연번');
+      const facility = sanitizeFilenamePart(document.getElementById('facility').value, '시설물명');
+      const surveyDate = sanitizeFilenamePart(document.getElementById('surveyDate').value, getTodayLocal());
+      return `${serial}-${facility}-${surveyDate}.json`;
+    }
+
+    function setPlaceholder(previewId) {
+      const target = document.getElementById(previewId);
+      target.className = 'preview-frame placeholder';
+      target.innerHTML = '';
+    }
+
+    function setPreviewImage(previewId, dataUrl) {
+      const preview = document.getElementById(previewId);
+      preview.innerHTML = '';
+      if (!dataUrl) {
+        setPlaceholder(previewId);
+        return;
+      }
+      preview.className = 'preview-frame filled';
+      const img = document.createElement('img');
+      img.src = dataUrl;
+      preview.appendChild(img);
+    }
+
+    function updateTitle() {
+      const category = document.getElementById('category').value.trim() || '분류명';
+      const serial = document.getElementById('serial').value.trim() || '-';
+      const facility = document.getElementById('facility').value.trim() || '시설물명';
+      document.getElementById('titleText').textContent = `${category} - ${serial}(${facility})`;
+    }
+
+    async function savePdfDirectly() {
+      const element = document.getElementById('reportPage');
+      const filename = getPdfFilename();
+      const previousTitle = document.title;
+      document.title = filename.replace(/\.pdf$/i, '');
+      const opt = {
+        margin: 0,
+        filename,
+        image: { type: 'jpeg', quality: 0.98 },
+        html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff' },
+        jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+        pagebreak: { mode: ['avoid-all'] }
+      };
+      try {
+        await html2pdf().set(opt).from(element).save();
+      } finally {
+        document.title = previousTitle;
+      }
+    }
+
+    async function saveAllFiles() {
+      try {
+        const data = collectData();
+        downloadTextFile(getBackupFilename(), JSON.stringify(data, null, 2), 'application/json');
+        await savePdfDirectly();
+        showStatus(`저장 완료: ${getPdfFilename()} + ${getBackupFilename()}`);
+      } catch (err) {
+        showStatus('저장 중 오류가 발생했다.');
+      }
+    }
+
+    function bindText(inputId, outputId) {
+      const input = document.getElementById(inputId);
+      const output = document.getElementById(outputId);
+      const sync = () => { output.textContent = input.value.trim() || '-'; };
+      input.addEventListener('input', sync);
+      sync();
+    }
+
+    function previewImage(fileInputId, previewId) {
+      const input = document.getElementById(fileInputId);
+      input.addEventListener('change', () => {
+        const file = input.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const dataUrl = e.target.result;
+          photoState[fileInputId] = dataUrl;
+          setPreviewImage(previewId, dataUrl);
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function dualMark(selected) {
+      return `${selected === '있음' ? '☑' : '☐'} 있음   ${selected === '없음' ? '☑' : '☐'} 없음`;
+    }
+
+    function tripleMark(selected) {
+      return `${selected === '양호' ? '☑' : '☐'} 양호   ${selected === '보통' ? '☑' : '☐'} 보통   ${selected === '불량' ? '☑' : '☐'} 불량`;
+    }
+
+    function updateStatusText() {
+      document.getElementById('s10').textContent = dualMark(state.useChanged);
+      document.getElementById('s11').textContent = dualMark(state.loadChanged);
+      document.getElementById('s12').textContent = dualMark(state.memberChanged);
+      document.getElementById('s13').textContent = dualMark(state.envChanged);
+      document.getElementById('s14').textContent = dualMark(state.anomaly);
+      document.getElementById('s15').textContent = tripleMark(state.maintenance);
+    }
+
+    function collectData() {
+      const selectedSerialIndex = document.getElementById('serialSelect').value;
+      const facilitySource = facilityList.map(item => ({ ...item }));
+      const notes = {};
+      const photos = {};
+      for (const inputId of Object.keys(contentPhotoMap)) {
+        photos[inputId] = photoState[inputId] || '';
+      }
+      for (const inputId of Object.keys(topPhotoMap)) {
+        photos[inputId] = photoState[inputId] || '';
+      }
+      for (const inputId of Object.keys(noteMap)) {
+        notes[inputId] = document.getElementById(inputId).value;
+      }
+      return {
+        version: 2,
+        savedAt: new Date().toISOString(),
+        basic: {
+          category: document.getElementById('category').value,
+          serial: document.getElementById('serial').value,
+          facility: document.getElementById('facility').value,
+          surveyDate: document.getElementById('surveyDate').value,
+          selectedSerialIndex
+        },
+        facilitySource,
+        notes,
+        checks: { ...state },
+        photos
+      };
+    }
+
+    function applyData(data) {
+      if (!data) return;
+      const basic = data.basic || {};
+      document.getElementById('category').value = basic.category || '';
+      document.getElementById('serial').value = basic.serial || '';
+      document.getElementById('facility').value = basic.facility || '';
+      document.getElementById('surveyDate').value = basic.surveyDate || getTodayLocal();
+      updateTitle();
+
+      facilityList.length = 0;
+      (data.facilitySource || []).forEach(item => facilityList.push(item));
+      refreshSerialSelect(facilityList);
+      if (typeof basic.selectedSerialIndex !== 'undefined') {
+        document.getElementById('serialSelect').value = basic.selectedSerialIndex;
+      }
+
+      const notes = data.notes || {};
+      for (const [inputId, outputId] of Object.entries(noteMap)) {
+        document.getElementById(inputId).value = notes[inputId] ?? '';
+        document.getElementById(outputId).textContent = document.getElementById(inputId).value.trim() || '-';
+      }
+
+      const checks = data.checks || {};
+      Object.assign(state, {
+        useChanged: checks.useChanged || '없음',
+        loadChanged: checks.loadChanged || '없음',
+        memberChanged: checks.memberChanged || '없음',
+        envChanged: checks.envChanged || '없음',
+        anomaly: checks.anomaly || '없음',
+        maintenance: checks.maintenance || '보통'
+      });
+
+      document.querySelectorAll('input[type="radio"]').forEach(input => {
+        input.checked = state[input.name] === input.value;
+      });
+      updateStatusText();
+
+      const photos = data.photos || {};
+      for (const [inputId, previewId] of Object.entries({ ...topPhotoMap, ...contentPhotoMap })) {
+        const dataUrl = photos[inputId] || '';
+        photoState[inputId] = dataUrl;
+        setPreviewImage(previewId, dataUrl);
+        const inputEl = document.getElementById(inputId);
+        if (inputEl) inputEl.value = '';
+      }
+    }
+
+    function downloadTextFile(filename, text, mimeType) {
+      const blob = new Blob([text], { type: mimeType });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    function loadBackupFileObject(file) {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          applyData(JSON.parse(e.target.result));
+          showStatus(`백업 불러오기 완료: ${file.name}`);
+        } catch (err) {
+          showStatus('백업 파일 형식이 올바르지 않다.');
+        }
+      };
+      reader.readAsText(file, 'utf-8');
+    }
+
+    function resetPhotosOnly() {
+      Object.keys({ ...topPhotoMap, ...contentPhotoMap }).forEach(inputId => {
+        photoState[inputId] = '';
+        const inputEl = document.getElementById(inputId);
+        if (inputEl) inputEl.value = '';
+      });
+      Object.values(topPhotoMap).forEach(setPlaceholder);
+      Object.values(contentPhotoMap).forEach(setPlaceholder);
+      showStatus('사진만 초기화했다.');
+    }
+
+    ['category', 'serial', 'facility'].forEach(id => {
+      document.getElementById(id).addEventListener('input', updateTitle);
+    });
+
+    document.getElementById('facilityListFile').addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (file) loadFacilityExcel(file);
+    });
+
+    document.getElementById('serialSelect').addEventListener('change', (e) => {
+      const index = Number(e.target.value);
+      if (Number.isNaN(index) || !facilityList[index]) return;
+      applyFacilityItem(facilityList[index]);
+    });
+
+    const surveyDateInput = document.getElementById('surveyDate');
+    if (!surveyDateInput.value) {
+      surveyDateInput.value = getTodayLocal();
+    }
+
+    Object.entries(noteMap).forEach(([inputId, outputId]) => bindText(inputId, outputId));
+    Object.entries(topPhotoMap).forEach(([inputId, previewId]) => previewImage(inputId, previewId));
+    Object.entries(contentPhotoMap).forEach(([inputId, previewId]) => previewImage(inputId, previewId));
+
+    document.querySelectorAll('input[type="radio"]').forEach(input => {
+      input.addEventListener('change', () => {
+        state[input.name] = input.value;
+        updateStatusText();
+      });
+    });
+
+    document.getElementById('saveAllBtn').addEventListener('click', saveAllFiles);
+    document.getElementById('backupLoadBtn').addEventListener('click', () => document.getElementById('backupFileInput').click());
+    document.getElementById('backupFileInput').addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (file) loadBackupFileObject(file);
+      e.target.value = '';
+    });
+    document.getElementById('resetBtn').addEventListener('click', resetPhotosOnly);
+
+    updateTitle();
+    updateStatusText();
+    resetPhotosOnly();
+  </script>
+</body>
+</html>
